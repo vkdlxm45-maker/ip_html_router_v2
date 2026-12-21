@@ -20,7 +20,13 @@ try {
   await page.waitForSelector("#entries tr");
   await page.click("#rules");
   await page.waitForSelector("#list tr");
+  await page.click("#editDefault");
+  await page.waitForSelector("#source");
+  assert(await page.isHidden("#conditions"));
+  await page.click("#cancel");
   await page.click("#add");
+  assert(await page.isVisible("#ipHelp"));
+  assert(await page.isVisible("#ips"));
   assert(await page.isVisible("#source"));
   await page.click("#cancel");
   console.log("관리자 화면 확인 완료");

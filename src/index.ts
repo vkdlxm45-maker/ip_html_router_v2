@@ -27,6 +27,22 @@ const json = (data: unknown) => Response.json(data, { headers });
 const error = (status = 400) => new Response(null, { status, headers });
 const order = " ORDER BY id='default',priority,id";
 function network(value: string) {
+  if (value.includes("*")) {
+    const parts = value.split(".");
+    const prefix = parts.indexOf("*");
+    if (
+      parts.length !== 4 ||
+      prefix < 1 ||
+      parts.slice(prefix).some((part) => part !== "*") ||
+      parts
+        .slice(0, prefix)
+        .some(
+          (part) => !/^(0|[1-9][0-9]{0,2})$/.test(part) || Number(part) > 255,
+        )
+    )
+      throw new Error("잘못된 IPv4 대역");
+    value = value.replaceAll("*", "0") + "/" + prefix * 8;
+  }
   const [addr, bits] = value.includes("/")
     ? ipaddr.parseCIDR(value)
     : ([ipaddr.parse(value), value.includes(":") ? 128 : 32] as const);

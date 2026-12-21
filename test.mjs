@@ -95,4 +95,43 @@ test("IP 라우팅, 인증, 과거 로그 및 저장 설정", async (t) => {
   await db.exec("UPDATE logs SET ts=0");
   await worker.scheduled();
   assert.equal((await (await admin("logs")).json()).length, 0);
+
+  for (const ips of [
+    "223.x.x.x",
+    "223.*.1.*",
+    "256.*.*.*",
+    "*.*.*.*",
+    "92.*",
+  ]) {
+    assert.equal((await admin("rules", { ...rule, ips })).status, 400);
+  }
+  for (const [name, ips] of [
+    ["A", "223.*.*.*"],
+    ["B", "92.*.*.*"],
+    ["C", "211.12.*.*"],
+    ["D", "210.12.1.*"],
+  ]) {
+    assert.equal(
+      (await admin("rules", { ...rule, name, ips, html: name })).status,
+      200,
+    );
+  }
+  await admin("rules", {
+    ...rule,
+    id: "default",
+    name: "기본",
+    html: "fallback",
+    priority: -1,
+  });
+  for (const [ip, expected] of [
+    ["223.0.0.0", "A"],
+    ["223.255.255.255", "A"],
+    ["92.10.1.2", "B"],
+    ["211.12.255.255", "C"],
+    ["210.12.1.0", "D"],
+    ["210.12.2.0", "fallback"],
+    ["222.1.1.1", "fallback"],
+  ]) {
+    assert.equal(await visit(ip), expected);
+  }
 });
