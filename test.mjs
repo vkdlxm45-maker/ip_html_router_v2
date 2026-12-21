@@ -21,7 +21,7 @@ test("IP 라우팅, 인증, 과거 로그 및 저장 설정", async (t) => {
           script,
           modules: true,
           compatibilityDate: "2026-06-01",
-          bindings: { ADMIN_HOST: "admin.test", ADMIN_PASSWORD: "test" },
+          bindings: { ADMIN_PASSWORD: "test" },
           d1Databases: ["DB"],
         },
       ],
@@ -33,7 +33,7 @@ test("IP 라우팅, 인증, 과거 로그 및 저장 설정", async (t) => {
   await db.exec(readFileSync("migrations/0002.sql", "utf8").trim());
   const origin = "https://admin.test";
   const admin = (path, data) =>
-    mf.dispatchFetch(origin + "/" + path, {
+    mf.dispatchFetch(origin + "/manage/" + path, {
       headers: {
         origin,
         authorization: "Basic " + btoa("admin:test"),
@@ -43,12 +43,15 @@ test("IP 라우팅, 인증, 과거 로그 및 저장 설정", async (t) => {
       body: JSON.stringify(data),
     });
   const visit = async (ip) => {
-    const res = await mf.dispatchFetch("https://visitor.test/a?secret=1", {
+    const res = await mf.dispatchFetch("https://admin.test/a?secret=1", {
       headers: { "cf-connecting-ip": ip },
     });
+    assert.match(res.headers.get("Content-Security-Policy"), /sandbox/);
     return res.text();
   };
-  assert.equal((await mf.dispatchFetch(origin + "/logs")).status, 401);
+  assert.equal((await mf.dispatchFetch(origin + "/manage/logs")).status, 401);
+  assert.equal((await mf.dispatchFetch(origin + "/manage")).status, 401);
+  assert.match(await (await admin("")).text(), /IP 라우터/);
   const rule = {
     name: "테스트",
     ips: "192.0.2.0/24\n2001:db8::/32",

@@ -244,7 +244,7 @@
     window.onunhandledrejection = (e) => alert(e.reason.message);
     async function api(path, data) {
       const r = await fetch(
-        "/" + path,
+        "/manage/" + path,
         data
           ? {
               method: "POST",
@@ -271,7 +271,7 @@
     }
     function preview(id) {
       const link = el("a");
-      link.href = "/preview?id=" + encodeURIComponent(id);
+      link.href = "/manage/preview?id=" + encodeURIComponent(id);
       link.target = "_blank";
       link.rel = "noopener";
       link.textContent = "미리보기";

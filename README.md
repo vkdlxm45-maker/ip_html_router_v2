@@ -13,7 +13,7 @@ npm run db
 npm run dev
 ```
 
-- 관리자 http://localhost:8794/manager 에서 admin과 .dev.vars의 ADMIN_PASSWORD 값으로 로그인합니다.
+- 관리자 http://localhost:8794/manage 에서 admin과 .dev.vars의 ADMIN_PASSWORD 값으로 로그인합니다.
 - 방문자 http://127.0.0.1:8794 에서 확인합니다. 로컬 IP는 요청 로그에서 확인하세요.
 - npm run check 및 npm test로 타입과 격리된 D1 통합 테스트를 확인합니다. 서버 실행 중 npm run smoke로 설치된 Chrome에서 관리 화면을 점검합니다.
 
@@ -29,7 +29,7 @@ HTML은 UTF-8 1,000,000바이트 이내로 작성하세요. 상대 경로의 CSS
 ## 배포 준비
 
 1. npx wrangler d1 create router-v2 로 별도 DB를 생성하고 wrangler.jsonc의 database_id를 교체합니다.
-2. ADMIN_HOST에 관리자 전용 호스트명을 포트나 프로토콜 없이 설정합니다. 방문자 도메인과 관리자 도메인을 각각 같은 Worker의 custom domain으로 구성합니다. 기존 운영 주소와 겹치지 않게 합니다.
+2. 방문자 주소 뒤에 /manage를 붙이면 관리 화면이 열립니다. /manage/ 하위 경로는 관리 API 전용입니다. 방문자 HTML은 CSP sandbox로 격리되어 쿠키와 로컬 스토리지 접근 등이 제한됩니다.
 3. npx wrangler d1 migrations apply DB --remote 로 초기화합니다. 로컬 데이터와 기존 Supabase 데이터는 이전되지 않습니다.
-4. npx wrangler secret put ADMIN_PASSWORD 로 긴 무작위 영문 숫자 비밀번호를 등록하고 npx wrangler deploy 로 배포합니다. HTTPS를 강제하고 관리자 호스트 전체에 Cloudflare Access를 추가하는 것을 권장합니다. Access 정책은 별도 설정입니다.
+4. npx wrangler secret put ADMIN_PASSWORD 로 긴 무작위 영문 숫자 비밀번호를 등록하고 npx wrangler deploy 로 배포합니다. HTTPS를 강제하고 관리 경로 전체에 Cloudflare Access를 추가하는 것을 권장합니다. Access 정책은 별도 설정입니다.
 5. 기본 HTML을 수정하고 실제 IP별 응답, 로그, 관리자 인증을 확인한 뒤 트래픽을 연결합니다. 방문자 응답을 공용 캐시하는 규칙을 사용하지 마세요.

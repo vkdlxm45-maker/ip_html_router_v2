@@ -2,7 +2,6 @@
   "name": "ip-html-router-v2",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
-  "vars": { "ADMIN_HOST": "localhost" },
   "d1_databases": [
     {
       "binding": "DB",

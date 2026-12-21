@@ -16,7 +16,7 @@ try {
     console.log(d.message());
     d.dismiss();
   });
-  await page.goto("http://localhost:8794/manager");
+  await page.goto("http://localhost:8794/manage");
   await page.waitForSelector("#entries tr");
   await page.click("#rules");
   await page.waitForSelector("#list tr");

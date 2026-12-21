@@ -1,6 +1,6 @@
 import ipaddr from "ipaddr.js";
 import panel from "./panel.html";
-type Env = { DB: D1Database; ADMIN_HOST: string; ADMIN_PASSWORD: string };
+type Env = { DB: D1Database; ADMIN_PASSWORD: string };
 type Rule = {
   id: string;
   name: string;
@@ -46,7 +46,7 @@ function matches(ip: string, ips: string) {
 }
 async function admin(req: Request, u: URL, env: Env) {
   const db = env.DB,
-    p = u.pathname,
+    p = u.pathname.slice("/manage".length) || "/",
     q = (s: string) => db.prepare(s);
   if (!env.ADMIN_PASSWORD) return error(503);
   const expected = "Basic " + btoa("admin:" + env.ADMIN_PASSWORD);
@@ -63,7 +63,7 @@ async function admin(req: Request, u: URL, env: Env) {
       headers: { ...headers, "WWW-Authenticate": 'Basic realm="Router"' },
     });
   if (req.method === "GET") {
-    if (p === "/" || p === "/manager")
+    if (p === "/")
       return html(panel, {
         "Content-Security-Policy":
           "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -188,7 +188,10 @@ export default {
   async fetch(req, env, ctx) {
     try {
       const u = new URL(req.url);
-      if (u.hostname === env.ADMIN_HOST) return await admin(req, u, env);
+      if (u.pathname === "/manager")
+        return Response.redirect(new URL("/manage", u).href, 302);
+      if (u.pathname === "/manage" || u.pathname.startsWith("/manage/"))
+        return await admin(req, u, env);
       if (!["GET", "HEAD"].includes(req.method)) return error(405);
       const ip = req.headers.get("CF-Connecting-IP") || "";
       const db = env.DB;
@@ -224,7 +227,11 @@ export default {
             .run()
             .catch(() => console.error("로그 저장 실패")),
         );
-      return html(req.method === "HEAD" ? "" : body);
+      // Keep visitor scripts in an opaque origin, separate from the admin API.
+      return html(req.method === "HEAD" ? "" : body, {
+        "Content-Security-Policy":
+          "sandbox allow-scripts allow-forms allow-popups allow-top-navigation-by-user-activation",
+      });
     } catch (e) {
       console.error(e instanceof Error ? e.name : "처리 오류");
       return error(503);
