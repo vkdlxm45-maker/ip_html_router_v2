@@ -130,6 +130,7 @@ async function admin(req: Request, u: URL, env: Env) {
     .json<
       Partial<Rule> & {
         html?: string;
+        image_domain?: string;
         days?: number;
         max_logs?: number;
         ids?: number[];
@@ -138,6 +139,24 @@ async function admin(req: Request, u: URL, env: Env) {
     >()
     .catch(() => null);
   if (!b) return error();
+  if (p === "/image-domain") {
+    if (typeof b.image_domain !== "string") return error();
+    const domain = b.image_domain
+      .trim()
+      .toLowerCase()
+      .replace(/^https:\/\//, "")
+      .replace(/\/$/, "");
+    if (
+      b.image_domain.trim() &&
+      (domain.length > 253 ||
+        !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(
+          domain,
+        ))
+    )
+      return error();
+    await q("UPDATE settings SET image_domain=? WHERE id=1").bind(domain).run();
+    return json({ image_domain: domain });
+  }
   if (p === "/rules") {
     const id = b.id || crypto.randomUUID(),
       base = id === "default";

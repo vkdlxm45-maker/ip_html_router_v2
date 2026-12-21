@@ -303,6 +303,30 @@
     </section>
 
     <section id="library" hidden>
+      <form id="domainForm" style="margin-bottom: 20px">
+        <strong>링크 복사 도메인</strong>
+        <div class="row" style="margin: 8px 0">
+          <input
+            style="flex: 1; min-width: 180px"
+            type="text"
+            id="domain"
+            aria-label="링크 복사 도메인"
+            placeholder="cocomostvitamin.help"
+            autocomplete="off"
+            disabled
+          />
+          <button class="on" id="domainSave" disabled>저장</button>
+          <button type="button" id="resetDomain" disabled>
+            현재 주소 사용
+          </button>
+        </div>
+        <small
+          >이 워커에 연결된 도메인을 입력하세요. DNS는 변경되지 않습니다. 비워서
+          저장하면 접속 중인 주소를 사용합니다.</small
+        >
+        <div id="example" style="overflow-wrap: anywhere; color: #076a5b"></div>
+        <div role="status" id="domainStatus"></div>
+      </form>
       <input
         hidden
         multiple
@@ -417,6 +441,41 @@
       $("rules").className = history ? "" : "on";
     }
     const size = (n) => (n < 1024 ? n + " B" : (n / 1024).toFixed(1) + " KB");
+    let domain = null;
+    function setDomain(value) {
+      domain = value;
+      $("domain").value = value;
+      $("example").textContent =
+        "복사 예시  " + linkBase() + "/images/example.webp";
+      for (const id of ["domain", "domainSave", "resetDomain"])
+        $(id).disabled = false;
+    }
+    const linkBase = () => (domain ? "https://" + domain : location.origin);
+    $("resetDomain").onclick = () => {
+      $("domain").value = "";
+      $("domainForm").requestSubmit();
+    };
+    $("domainForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await fetch("/manage/image-domain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image_domain: $("domain").value }),
+      });
+      if (!r.ok) {
+        $("domainStatus").textContent =
+          r.status === 400
+            ? "경로 없이 도메인만 입력하세요. 예: cocomostvitamin.help"
+            : "저장하지 못했습니다.";
+        return;
+      }
+      setDomain((await r.json()).image_domain);
+      $("domainStatus").textContent =
+        "저장했습니다. 기존 이미지에도 새 링크가 적용됩니다.";
+    };
+    $("domain").oninput = () => {
+      $("domainStatus").textContent = "저장하면 링크에 반영됩니다.";
+    };
     const imageUrl = (key) => location.origin + "/images/" + key;
     function card(item) {
       const box = el("article"),
@@ -445,12 +504,15 @@
       remove.textContent = "삭제";
       remove.className = "danger";
       copy.onclick = async () => {
+        if (domain === null)
+          throw Error("도메인 설정을 불러오지 못했습니다. 새로고침해 주세요.");
+        const href = linkBase() + "/images/" + item.key;
         try {
-          await navigator.clipboard.writeText(img.src);
+          await navigator.clipboard.writeText(href);
           copy.textContent = "복사 완료";
           setTimeout(() => (copy.textContent = "링크 복사"), 1600);
         } catch {
-          prompt("이미지 주소", img.src);
+          prompt("이미지 주소", href);
         }
       };
       remove.onclick = async () => {
@@ -736,6 +798,7 @@
       await rules();
     };
     api("settings").then((s) => {
+      setDomain(s.image_domain || "");
       $("days").defaultValue = s.days;
       $("maxLogs").defaultValue = s.max_logs;
       $("save").disabled = false;

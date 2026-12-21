@@ -32,6 +32,7 @@ test("IP 라우팅, 인증, 과거 로그 및 저장 설정", async (t) => {
   const db = await mf.getD1Database("DB");
   await db.exec(readFileSync("migrations/0001.sql", "utf8").trim());
   await db.exec(readFileSync("migrations/0002.sql", "utf8").trim());
+  await db.exec(readFileSync("migrations/0003.sql", "utf8").trim());
   const origin = "https://admin.test";
   const admin = (path, data) =>
     mf.dispatchFetch(origin + "/manage/" + path, {
@@ -155,5 +156,25 @@ test("IP 라우팅, 인증, 과거 로그 및 저장 설정", async (t) => {
     ["222.1.1.1", "fallback"],
   ]) {
     assert.equal(await visit(ip), expected);
+  }
+
+  for (const image_domain of [
+    "https://example.org/test",
+    "bad domain",
+    "https://example.org@other.com",
+  ]) {
+    assert.equal((await admin("image-domain", { image_domain })).status, 400);
+  }
+  for (const [input, expected] of [
+    ["https://Cocomostvitamin.help/", "cocomostvitamin.help"],
+    ["", ""],
+  ]) {
+    assert.equal(
+      (await admin("image-domain", { image_domain: input })).status,
+      200,
+    );
+    const settings = await (await admin("settings")).json();
+    assert.equal(settings.image_domain, expected);
+    assert.equal(settings.max_logs, 1);
   }
 });
