@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>라우터 관리</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f4f7fa;
+      color: #16263c;
+      font: 14px/1.6 system-ui;
+    }
+    main {
+      max-width: 1170px;
+      margin: auto;
+      padding: 32px 4%;
+    }
+    header,
+    nav,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+    }
+    b {
+      color: #087764;
+    }
+    h1 {
+      font-size: 23px;
+    }
+    button,
+    input,
+    textarea,
+    a {
+      font: inherit;
+      border: 1px solid #d6dee7;
+      border-radius: 8px;
+      padding: 8px 12px;
+      background: white;
+      color: inherit;
+    }
+    button,
+    a {
+      cursor: pointer;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    button:hover,
+    a:hover {
+      border-color: #008571;
+    }
+    .on {
+      background: #076a5b;
+      color: white;
+      border-color: transparent;
+    }
+    .danger {
+      color: #b33838;
+    }
+    section,
+    dialog {
+      background: white;
+      border-radius: 16px;
+      border: 1px solid #dde5ee;
+      padding: 20px;
+      margin-top: 16px;
+      overflow: auto;
+    }
+    dialog {
+      width: min(94%, 650px);
+      margin: auto;
+    }
+    dialog::backdrop {
+      background: #10203b77;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      margin: 18px 0;
+      min-width: 770px;
+    }
+    td,
+    th {
+      padding: 13px 8px;
+      border-bottom: 1px solid #e6ecf1;
+    }
+    th {
+      color: #52657a;
+      font-size: 13px;
+      background: #f6f8fb;
+    }
+    td {
+      max-width: 260px;
+      overflow-wrap: anywhere;
+    }
+    small {
+      display: block;
+      color: #65758a;
+    }
+    form label {
+      display: block;
+      margin: 10px 0;
+    }
+    textarea,
+    form input:not([type="checkbox"]) {
+      width: 100%;
+      display: block;
+    }
+    textarea {
+      font-family: monospace;
+    }
+    #days {
+      width: 80px;
+    }
+    #notice {
+      color: #ae3131;
+    }
+    details {
+      margin-top: 16px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    footer {
+      margin-top: 16px;
+      color: #627084;
+    }
+  </style>
+  <main>
+    <header>
+      <h1>IP 라우터 <b>v2</b></h1>
+      <nav>
+        <button id="logs">요청 로그</button><button id="rules">IP 규칙</button>
+      </nav>
+    </header>
+    <div id="notice" role="alert"></div>
+    <section id="history">
+      <div class="row">
+        <input
+          id="search"
+          placeholder="접속 IP 전체 입력"
+          aria-label="IP 검색"
+        /><button id="refresh" class="on">조회</button
+        ><button id="remove">선택 삭제</button
+        ><button class="danger" id="clear">전체 삭제</button>
+      </div>
+      <details>
+        <summary>로그 저장 설정</summary>
+        <div class="row">
+          <label><input type="checkbox" id="logging" /> 저장 사용</label
+          ><label
+            >보관 기간
+            <input type="number" id="days" required min="1" max="365" />
+            일</label
+          ><label
+            >최대 보관 건수
+            <input id="maxLogs" type="number" min="1" max="1000000" required />
+            건</label
+          >
+          <button id="save" disabled>저장</button>
+        </div>
+        <small
+          >1~1,000,000건까지 설정할 수 있습니다. 매시간 15분에 기간이 지났거나
+          건수를 초과한 로그를 오래된 순으로 최대 20,000건 삭제합니다.</small
+        >
+      </details>
+      <table>
+        <thead>
+          <tr>
+            <th></th>
+            <th>접속 시간</th>
+            <th>IP</th>
+            <th>요청 주소 · 브라우저</th>
+            <th>그룹</th>
+            <th>상태</th>
+            <th>응답</th>
+          </tr>
+        </thead>
+        <tbody id="entries"></tbody>
+      </table>
+      <button id="prev">이전</button> <button id="next">다음</button>
+    </section>
+    <section hidden id="config">
+      <div class="row">
+        <button class="on" id="add">+ 규칙 추가</button>우선순위 숫자가 작을수록
+        먼저 적용됩니다.
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>그룹</th>
+            <th>IP / CIDR</th>
+            <th>우선순위</th>
+            <th>상태</th>
+            <th>HTML</th>
+            <th>관리</th>
+          </tr>
+        </thead>
+        <tbody id="list"></tbody>
+      </table>
+    </section>
+    <footer>
+      모든 경로에 동일한 IP 규칙이 적용됩니다. 로그에는 쿼리 문자열을 저장하지
+      않습니다.
+    </footer>
+  </main>
+  <dialog id="editor">
+    <form id="form">
+      <h2>IP 규칙 편집</h2>
+      <label>그룹 이름<input id="label" required maxlength="80" /></label>
+      <div id="conditions">
+        <label
+          >IP 또는 CIDR (한 줄에 하나)<textarea id="ips" rows="3"></textarea>
+        </label>
+        <label>우선순위<input id="priority" type="number" required /></label
+        ><label><input id="enabled" type="checkbox" /> 사용</label>
+      </div>
+      <label
+        >HTML 불러오기 (최대 1MB)<input
+          type="file"
+          id="file"
+          accept=".html,.htm"
+      /></label>
+      <label
+        >HTML 원문<textarea id="source" rows="10" required></textarea>
+      </label>
+      <button class="on">저장</button>
+      <button type="button" id="cancel">취소</button>
+    </form>
+  </dialog>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      el = (t) => document.createElement(t);
+    window.onunhandledrejection = (e) => alert(e.reason.message);
+    async function api(path, data) {
+      const r = await fetch(
+        "/" + path,
+        data
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(data),
+            }
+          : {},
+      );
+      if (!r.ok)
+        throw Error(
+          "처리 실패 (" +
+            r.status +
+            "). IP 형식, 중복 그룹명, HTML 크기와 서버 상태를 확인하세요.",
+        );
+      return r.json();
+    }
+    function row(id, values) {
+      const tr = $(id).insertRow();
+      for (const val of values) {
+        const cell = tr.insertCell();
+        cell.append(val);
+      }
+      return tr;
+    }
+    function preview(id) {
+      const link = el("a");
+      link.href = "/preview?id=" + encodeURIComponent(id);
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = "미리보기";
+      return link;
+    }
+    function tab(history) {
+      $("history").hidden = !history;
+      $("config").hidden = history;
+      $("logs").className = history ? "on" : "";
+      $("rules").className = history ? "" : "on";
+    }
+    let pages = [0],
+      cursor;
+    async function logs(reset = true) {
+      tab(true);
+      if (reset) pages = [0];
+      const data = await api(
+        "logs?ip=" +
+          encodeURIComponent($("search").value.trim()) +
+          "&before=" +
+          pages.at(-1),
+      );
+      $("entries").replaceChildren();
+      for (const l of data.slice(0, 50)) {
+        const box = el("input");
+        box.type = "checkbox";
+        box.value = l.id;
+        const tr = row("entries", [
+          box,
+          new Date(l.ts).toLocaleString("ko-KR"),
+          l.ip,
+          l.url,
+          l.label,
+          l.status,
+          preview(l.content),
+        ]);
+        const ua = el("small");
+        ua.textContent = l.ua;
+        tr.cells[3].append(ua);
+      }
+      if (!data.length)
+        row("entries", ["표시할 요청이 없습니다."]).cells[0].colSpan = 7;
+      cursor = data[49]?.id;
+      $("next").disabled = data.length <= 50;
+      $("prev").disabled = pages.length === 1;
+    }
+    $("logs").onclick = $("refresh").onclick = () => logs();
+    $("prev").onclick = () => {
+      pages.pop();
+      return logs(false);
+    };
+    $("next").onclick = () => {
+      pages.push(cursor);
+      return logs(false);
+    };
+    async function del(all) {
+      const ids = Array.from(
+        document.querySelectorAll("#entries :checked"),
+        (x) => Number(x.value),
+      );
+      if (!all && !ids.length) return;
+      if (
+        confirm(
+          all ? "전체 로그를 영구 삭제할까요?" : "선택한 로그를 삭제할까요?",
+        )
+      ) {
+        await api("delete", { ids, all });
+        await logs();
+      }
+    }
+    $("clear").onclick = () => del(true);
+    $("remove").onclick = () => del(false);
+    $("save").onclick = async () => {
+      if (!$("days").reportValidity() || !$("maxLogs").reportValidity()) return;
+      if (
+        (+$("days").value < +$("days").defaultValue ||
+          +$("maxLogs").value < +$("maxLogs").defaultValue) &&
+        !confirm(
+          "보관 한도를 낮추면 다음 정리 때 기존 로그가 영구 삭제될 수 있습니다. 저장할까요?",
+        )
+      )
+        return;
+      await api("settings", {
+        max_logs: Number($("maxLogs").value),
+        logging: $("logging").checked,
+        days: Number($("days").value),
+      });
+      for (const id of ["maxLogs", "days"]) $(id).defaultValue = $(id).value;
+      alert("저장했습니다.");
+    };
+    async function rules() {
+      tab(false);
+      const data = await api("rules");
+      $("list").replaceChildren();
+      for (const r of data) {
+        const base = r.id === "default",
+          buttons = el("div"),
+          edit = el("button");
+        edit.textContent = "수정";
+        edit.onclick = () => openRule(r);
+        buttons.append(edit);
+        if (!base) {
+          const drop = el("button");
+          drop.textContent = "삭제";
+          drop.className = "danger";
+          drop.onclick = async () => {
+            if (confirm("이 규칙을 삭제할까요?")) {
+              await api("remove", { id: r.id });
+              await rules();
+            }
+          };
+          buttons.append(drop);
+        }
+        row("list", [
+          r.name,
+          r.ips || "나머지 모든 IP",
+          base ? "기본" : r.priority,
+          r.enabled ? "사용" : "중지",
+          preview(r.content),
+          buttons,
+        ]);
+      }
+    }
+    let current;
+    async function openRule(r = {}) {
+      const source = r.content
+        ? await api("content?id=" + encodeURIComponent(r.content))
+        : "";
+      current = r.id;
+      $("form").reset();
+      $("label").value = r.name || "";
+      $("ips").value = r.ips || "";
+      $("priority").value = r.priority ?? 10;
+      $("enabled").checked = r.enabled !== 0;
+      $("source").value = source;
+      $("conditions").hidden = current === "default";
+      $("editor").showModal();
+    }
+    $("file").onchange = async () => {
+      const f = $("file").files[0];
+      if (f) $("source").value = await f.text();
+    };
+    $("rules").onclick = rules;
+    $("add").onclick = () => openRule();
+    $("cancel").onclick = () => $("editor").close();
+    $("form").onsubmit = async (e) => {
+      e.preventDefault();
+      await api("rules", {
+        id: current,
+        name: $("label").value,
+        ips: $("ips").value,
+        priority: Number($("priority").value),
+        enabled: $("enabled").checked,
+        html: $("source").value,
+      });
+      $("editor").close();
+      await rules();
+    };
+    api("settings").then((s) => {
+      $("days").defaultValue = s.days;
+      $("maxLogs").defaultValue = s.max_logs;
+      $("save").disabled = false;
+      $("logging").checked = s.logging;
+    });
+    logs();
+  </script>
+</html>

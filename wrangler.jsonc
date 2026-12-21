@@ -1,0 +1,15 @@
+{
+  "name": "ip-html-router-v2",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+  "vars": { "ADMIN_HOST": "localhost" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "router-v2",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+    },
+  ],
+  "triggers": { "crons": ["15 * * * *"] },
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+}

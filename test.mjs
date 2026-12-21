@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { build } from "esbuild";
+test("IP 라우팅, 인증, 과거 로그 및 저장 설정", async (t) => {
+  const script = (
+    await build({
+      entryPoints: ["src/index.ts"],
+      loader: { ".html": "text" },
+      write: false,
+      bundle: true,
+      format: "esm",
+    })
+  ).outputFiles[0].text;
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      workers: [
+        {
+          name: "router",
+          script,
+          modules: true,
+          compatibilityDate: "2026-06-01",
+          bindings: { ADMIN_HOST: "admin.test", ADMIN_PASSWORD: "test" },
+          d1Databases: ["DB"],
+        },
+      ],
+    }),
+  );
+  t.after(() => mf.dispose());
+  const db = await mf.getD1Database("DB");
+  await db.exec(readFileSync("migrations/0001.sql", "utf8").trim());
+  await db.exec(readFileSync("migrations/0002.sql", "utf8").trim());
+  const origin = "https://admin.test";
+  const admin = (path, data) =>
+    mf.dispatchFetch(origin + "/" + path, {
+      headers: {
+        origin,
+        authorization: "Basic " + btoa("admin:test"),
+        "content-type": "application/json",
+      },
+      method: data ? "POST" : "GET",
+      body: JSON.stringify(data),
+    });
+  const visit = async (ip) => {
+    const res = await mf.dispatchFetch("https://visitor.test/a?secret=1", {
+      headers: { "cf-connecting-ip": ip },
+    });
+    return res.text();
+  };
+  assert.equal((await mf.dispatchFetch(origin + "/logs")).status, 401);
+  const rule = {
+    name: "테스트",
+    ips: "192.0.2.0/24\n2001:db8::/32",
+    priority: 1,
+    enabled: 1,
+    html: "first",
+  };
+  assert.equal((await admin("rules", { ...rule, ips: "bad" })).status, 400);
+  assert.equal((await admin("rules", rule)).status, 200);
+  assert.equal(await visit("192.0.2.33"), "first");
+  assert.equal(await visit("2001:db8::1"), "first");
+  assert.match(await visit("203.0.113.1"), /기본 페이지/);
+  const logs = await (await admin("logs")).json();
+  assert.equal(logs.length, 3);
+  assert.ok(!logs[0].url.includes("secret"));
+  const [r] = await (await admin("rules")).json();
+  await admin("rules", { ...rule, id: r.id, html: "second" });
+  await admin("settings", { logging: 0, days: 7, max_logs: 1 });
+  assert.equal(await visit("192.0.2.33"), "second");
+  assert.equal((await (await admin("logs")).json()).length, 3);
+  assert.equal(
+    await (await admin("preview?id=" + logs[1].content)).text(),
+    "first",
+  );
+  await admin("delete", { ids: [logs[0].id] });
+  assert.equal((await (await admin("logs")).json()).length, 2);
+
+  for (const max_logs of [0, 1.5, 1000001]) {
+    assert.equal(
+      (await admin("settings", { logging: 0, days: 7, max_logs })).status,
+      400,
+    );
+  }
+  assert.equal((await (await admin("settings")).json()).max_logs, 1);
+  const worker = await mf.getWorker("router");
+  await worker.scheduled();
+  assert.deepEqual(
+    (await (await admin("logs")).json()).map((l) => l.id),
+    [logs[1].id],
+  );
+  await db.exec("UPDATE logs SET ts=0");
+  await worker.scheduled();
+  assert.equal((await (await admin("logs")).json()).length, 0);
+});
