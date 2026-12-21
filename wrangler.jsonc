@@ -2,6 +2,9 @@
   "name": "ip-html-router-v2",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
+  "r2_buckets": [
+    { "binding": "IMAGES", "bucket_name": "ip-html-router-v2-images" },
+  ],
   "d1_databases": [
     {
       "binding": "DB",

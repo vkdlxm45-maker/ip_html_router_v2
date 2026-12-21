@@ -23,6 +23,7 @@ test("IP 라우팅, 인증, 과거 로그 및 저장 설정", async (t) => {
           compatibilityDate: "2026-06-01",
           bindings: { ADMIN_PASSWORD: "test" },
           d1Databases: ["DB"],
+          r2Buckets: ["IMAGES"],
         },
       ],
     }),
@@ -52,6 +53,27 @@ test("IP 라우팅, 인증, 과거 로그 및 저장 설정", async (t) => {
   assert.equal((await mf.dispatchFetch(origin + "/manage/logs")).status, 401);
   assert.equal((await mf.dispatchFetch(origin + "/manage")).status, 401);
   assert.match(await (await admin("")).text(), /IP 라우터/);
+  assert.equal((await mf.dispatchFetch(origin + "/manage/images")).status, 401);
+  assert.deepEqual((await (await admin("images")).json()).items, []);
+  for (const [source, status] of [
+    [origin, 415],
+    ["https://other.test", 403],
+  ]) {
+    const res = await mf.dispatchFetch(origin + "/manage/images", {
+      method: "POST",
+      headers: {
+        authorization: "Basic " + btoa("admin:test"),
+        origin: source,
+        "content-type": "image/webp",
+      },
+      body: "fake image",
+    });
+    assert.equal(res.status, status);
+  }
+  assert.equal(
+    (await mf.dispatchFetch(origin + "/images/missing.webp")).status,
+    404,
+  );
   const rule = {
     name: "테스트",
     ips: "192.0.2.0/24\n2001:db8::/32",

@@ -1,6 +1,7 @@
+import { manageImages, publicImage } from "./images";
 import ipaddr from "ipaddr.js";
 import panel from "./panel.html";
-type Env = { DB: D1Database; ADMIN_PASSWORD: string };
+type Env = { IMAGES: R2Bucket; DB: D1Database; ADMIN_PASSWORD: string };
 type Rule = {
   id: string;
   name: string;
@@ -78,11 +79,12 @@ async function admin(req: Request, u: URL, env: Env) {
       status: 401,
       headers: { ...headers, "WWW-Authenticate": 'Basic realm="Router"' },
     });
+  if (p === "/images") return manageImages(req, u, env.IMAGES);
   if (req.method === "GET") {
     if (p === "/")
       return html(panel, {
         "Content-Security-Policy":
-          "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+          "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'",
       });
     if (p === "/rules")
       return json((await q("SELECT * FROM rules" + order).all()).results);
@@ -113,7 +115,7 @@ async function admin(req: Request, u: URL, env: Env) {
         ? json(body)
         : html(body, {
             "Content-Security-Policy":
-              "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+              "sandbox; default-src 'none'; img-src data: 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
           });
     }
     return error(404);
@@ -209,6 +211,12 @@ export default {
       if (u.pathname === "/manage" || u.pathname.startsWith("/manage/"))
         return await admin(req, u, env);
       if (!["GET", "HEAD"].includes(req.method)) return error(405);
+      if (u.pathname.startsWith("/images/"))
+        return await publicImage(
+          env.IMAGES,
+          u.pathname.slice(8),
+          req.method === "HEAD",
+        );
       const ip = req.headers.get("CF-Connecting-IP") || "";
       const db = env.DB;
       const rows = await db

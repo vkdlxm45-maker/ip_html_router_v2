@@ -33,3 +33,12 @@ HTML은 UTF-8 1,000,000바이트 이내로 작성하세요. 상대 경로의 CSS
 3. npx wrangler d1 migrations apply DB --remote 로 초기화합니다. 로컬 데이터와 기존 Supabase 데이터는 이전되지 않습니다.
 4. npx wrangler secret put ADMIN_PASSWORD 로 긴 무작위 영문 숫자 비밀번호를 등록하고 npx wrangler deploy 로 배포합니다. HTTPS를 강제하고 관리 경로 전체에 Cloudflare Access를 추가하는 것을 권장합니다. Access 정책은 별도 설정입니다.
 5. 기본 HTML을 수정하고 실제 IP별 응답, 로그, 관리자 인증을 확인한 뒤 트래픽을 연결합니다. 방문자 응답을 공용 캐시하는 규칙을 사용하지 마세요.
+
+## 이미지 관리
+
+R2 버킷 ip-html-router-v2-images를 IMAGES로 연결합니다. 공개 버킷 설정은 필요하지 않습니다.
+관리자 화면의 이미지 관리에서 JPG, PNG, WebP를 한 번에 여러 장 선택하거나 끌어 놓습니다.
+원본은 파일당 20MB까지 받습니다. 브라우저에서 긴 변을 1,920px 이하로 축소하여 정적 WebP로 변환합니다.
+500KB를 목표로 최대 네 번 압축하며 결과 크기가 원본보다 커질 수도 있습니다. 애니메이션은 유지되지 않습니다.
+원본은 업로드하지 않습니다. 복사한 /images/ 주소는 로그인 없이 공개되며 IP 규칙 및 접속 로그 대상에서 제외됩니다.
+삭제하면 기존 링크도 사용할 수 없습니다. 로컬 서버에서 node images-smoke.mjs로 동작을 확인합니다.
