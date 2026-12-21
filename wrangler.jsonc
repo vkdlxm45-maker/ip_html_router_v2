@@ -7,7 +7,7 @@
     {
       "binding": "DB",
       "database_name": "router-v2",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "4652d796-b79b-42ad-8f5a-5304a7107982",
     },
   ],
   "triggers": { "crons": ["15 * * * *"] },
